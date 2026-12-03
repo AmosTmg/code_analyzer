@@ -24,7 +24,7 @@ from app import (
 )
 from src.extractor import EmptyArchiveError, SecurityError
 from src.models import RepoSummary
-from src.retriever import TFIDFRetriever
+from src.vectorization.auto import AutoRetriever
 
 
 class MockUploadedFile:
@@ -95,7 +95,7 @@ class TestPipelineIntegration(unittest.TestCase):
             overlap=10,
         )
 
-        self.assertIsInstance(retriever, TFIDFRetriever)
+        self.assertIsInstance(retriever, AutoRetriever)
         self.assertIsInstance(summary, RepoSummary)
         self.assertEqual(summary.repo_name, "my-repo")
 
@@ -188,7 +188,7 @@ class TestPipelineIntegration(unittest.TestCase):
 
         retriever, summary = process_repository_folder(files, repo_name="my_app")
 
-        self.assertIsInstance(retriever, TFIDFRetriever)
+        self.assertIsInstance(retriever, AutoRetriever)
         self.assertIsInstance(summary, RepoSummary)
         self.assertEqual(summary.repo_name, "my_app")
 
@@ -654,7 +654,7 @@ class TestProcessRepositoryFiles(unittest.TestCase):
         ]
         retriever, summary = process_repository_files(files, repo_name="Uploaded files")
 
-        self.assertIsInstance(retriever, TFIDFRetriever)
+        self.assertIsInstance(retriever, AutoRetriever)
         self.assertIsInstance(summary, RepoSummary)
         self.assertEqual(summary.repo_name, "Uploaded files")
         self.assertEqual(summary.total_files, 3)

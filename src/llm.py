@@ -215,7 +215,7 @@ def generate_codebase_answer(
 
     Args:
         query: User question about the codebase.
-        results: Retrieved SearchResult objects from TFIDFRetriever.
+        results: Retrieved SearchResult objects from the retrieval engine.
         groq_client: Optional pre-configured Groq client (useful for testing).
         gemini_client: Optional pre-configured Gemini client (useful for testing).
         groq_primary_model: Model name for primary Groq attempt.

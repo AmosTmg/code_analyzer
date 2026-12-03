@@ -17,7 +17,7 @@ from typing import Any, BinaryIO, Optional, Tuple, Union
 
 import streamlit as st
 import streamlit.components.v1 as components
-
+from src.vectorization.auto import AutoRetriever
 from src.chunker import chunk_repository
 from src.extractor import ExtractionError, SecurityError, safe_extract_zip
 from src.filter import filter_repository
@@ -34,7 +34,7 @@ from src.llm import (
     generate_codebase_answer,
 )
 from src.models import RepoSummary
-from src.retriever import TFIDFRetriever
+from src.vectorization.auto import AutoRetriever
 
 _COMPONENT_PATH = Path(__file__).resolve().parent / "src" / "components" / "unified_uploader"
 _unified_uploader_component = components.declare_component(
@@ -259,13 +259,13 @@ def process_repository_dir(
     repo_name: str,
     chunk_size: int = 50,
     overlap: int = 10,
-) -> Tuple[TFIDFRetriever, RepoSummary]:
+) -> Tuple[AutoRetriever, RepoSummary]:
     """Common processing pipeline for an extracted or staged repository directory.
 
     Performs:
       1. filter_repository(repo_dir)
       2. chunk_repository(source_files, chunk_size, overlap)
-      3. TFIDFRetriever(chunks)
+      3. AutoRetriever(chunks)
       4. RepoSummary creation
 
     Args:
@@ -275,7 +275,7 @@ def process_repository_dir(
         overlap: Overlapping lines between consecutive chunks.
 
     Returns:
-        Tuple of (TFIDFRetriever, RepoSummary).
+        Tuple of (AutoRetriever, RepoSummary).
 
     Raises:
         ValueError: If no supported source files or non-empty chunks exist.
@@ -292,7 +292,7 @@ def process_repository_dir(
             "Supported source files were found, but no non-empty code chunks could be created."
         )
 
-    retriever = TFIDFRetriever(chunks)
+    retriever = AutoRetriever(chunks)
 
     # Count language distribution
     language_breakdown = {}
@@ -315,7 +315,7 @@ def process_repository_archive(
     repo_name: str,
     chunk_size: int = 50,
     overlap: int = 10,
-) -> Tuple[TFIDFRetriever, RepoSummary]:
+) -> Tuple[AutoRetriever, RepoSummary]:
     """Safely extracts and processes a repository ZIP archive.
 
     Args:
@@ -325,7 +325,7 @@ def process_repository_archive(
         overlap: Overlapping lines between consecutive chunks.
 
     Returns:
-        Tuple containing the fitted TFIDFRetriever and a RepoSummary.
+        Tuple containing the fitted AutoRetriever and a RepoSummary.
 
     Raises:
         ExtractionError: If the archive is empty, invalid, corrupted, or unsafe.
@@ -346,7 +346,7 @@ def process_repository_folder(
     repo_name: str,
     chunk_size: int = 50,
     overlap: int = 10,
-) -> Tuple[TFIDFRetriever, RepoSummary]:
+) -> Tuple[AutoRetriever, RepoSummary]:
     """Safely writes and processes an uploaded repository folder.
 
     Args:
@@ -356,7 +356,7 @@ def process_repository_folder(
         overlap: Overlapping lines between consecutive chunks.
 
     Returns:
-        Tuple containing the fitted TFIDFRetriever and a RepoSummary.
+        Tuple containing the fitted AutoRetriever and a RepoSummary.
 
     Raises:
         SecurityError: If any file path attempts path traversal, absolute path,
@@ -417,7 +417,7 @@ def process_repository_files(
     repo_name: str,
     chunk_size: int = 50,
     overlap: int = 10,
-) -> Tuple[TFIDFRetriever, RepoSummary]:
+) -> Tuple[AutoRetriever, RepoSummary]:
     """Stages and processes a collection of individually uploaded source files.
 
     Each file is written to a temporary directory using its .name attribute as a
@@ -438,7 +438,7 @@ def process_repository_files(
         overlap: Overlapping lines between consecutive chunks.
 
     Returns:
-        Tuple containing the fitted TFIDFRetriever and a RepoSummary.
+        Tuple containing the fitted AutoRetriever and a RepoSummary.
 
     Raises:
         SecurityError: If any file path is unsafe.
@@ -571,7 +571,7 @@ def classify_and_process_upload(
     items: list,
     chunk_size: int = 50,
     overlap: int = 10,
-) -> Tuple[TFIDFRetriever, RepoSummary, str]:
+) -> Tuple[AutoRetriever, RepoSummary, str]:
     """Automatically classifies uploaded items, computes a content hash, and processes them.
 
     Classification rules:
@@ -581,7 +581,7 @@ def classify_and_process_upload(
       - Non-zip file(s) where all files are flat with no directory separator -> process_repository_files()
 
     Returns:
-      Tuple of (TFIDFRetriever, RepoSummary, cache_key)
+      Tuple of (AutoRetriever, RepoSummary, cache_key)
     """
     if not items:
         raise ValueError("The uploaded codebase is empty.")
@@ -694,7 +694,7 @@ def main() -> None:
 
     # ------------------------------------------------ Repository statistics panel
     summary: Optional[RepoSummary] = st.session_state.get("repo_summary")
-    retriever: Optional[TFIDFRetriever] = st.session_state.get("retriever")
+    retriever: Optional[AutoRetriever] = st.session_state.get("retriever")
 
     if summary is not None:
         st.sidebar.divider()

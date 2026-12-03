@@ -589,13 +589,13 @@ def test_19_no_accidental_secrets_printed_in_user_facing_errors():
 # =============================================================================
 def test_20_existing_tfidf_and_upload_functionality_unaffected():
     """Verify that chunking, indexing, and retrieval operate properly and feed RAG."""
-    from src.retriever import TFIDFRetriever
+    from src.vectorization.auto import AutoRetriever
 
     chunks = [
         CodeChunk(chunk_id="main.py#0", file_path="main.py", start_line=1, end_line=5, content="def calculate_total(): return 42\n", language="python"),
         CodeChunk(chunk_id="test.py#0", file_path="test.py", start_line=1, end_line=5, content="def test_calculate(): assert True\n", language="python"),
     ]
-    retriever = TFIDFRetriever()
+    retriever = AutoRetriever()
     retriever.index(chunks)
 
     search_res = retriever.search("calculate_total", top_k=1)
