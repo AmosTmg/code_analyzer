@@ -117,7 +117,42 @@
     const statusText = document.getElementById("status-text");
     const errorText = document.getElementById("error-text");
 
+    const supportedExtensions = new Set([
+      ".py", ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".cpp",
+      ".h", ".hpp", ".html", ".css", ".sql", ".json", ".md"
+    ]);
+    const ignoredDirectories = new Set([
+      ".git", "node_modules", ".venv", "venv", "__pycache__", "dist",
+      "build", ".idea", ".vscode", ".pytest_cache", ".mypy_cache", ".tox"
+    ]);
+    const ignoredFilenames = new Set([
+      "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock",
+      "pipfile.lock", "cargo.lock", "composer.lock"
+    ]);
+    const ignoredSuffixes = [
+      ".min.js", ".min.css", ".bundle.js", ".chunk.js", ".map"
+    ];
+
     let isReady = false;
+
+    function isIgnoredDirectory(name) {
+      return ignoredDirectories.has(name.toLowerCase());
+    }
+
+    function isUploadCandidate(item) {
+      const path = item.path.replace(/\\/g, "/");
+      const parts = path.split("/").filter(Boolean);
+      const filename = parts[parts.length - 1] || "";
+      const lowerName = filename.toLowerCase();
+      const extension = lowerName.slice(lowerName.lastIndexOf("."));
+
+      if (extension === ".zip" && parts.length === 1) return true;
+      if (!filename || filename.startsWith(".") || ignoredFilenames.has(lowerName)) return false;
+      if (parts.slice(0, -1).some(isIgnoredDirectory)) return false;
+      if (ignoredSuffixes.some(suffix => lowerName.endsWith(suffix))) return false;
+      if (!supportedExtensions.has(extension) || item.file.size > 1_000_000) return false;
+      return true;
+    }
 
     function sendToStreamlit(value) {
       window.parent.postMessage({
@@ -260,6 +295,7 @@
         const fullPath = pathSoFar ? pathSoFar + "/" + entry.name : entry.name;
         filesList.push({ file: file, path: fullPath });
       } else if (entry.isDirectory) {
+        if (isIgnoredDirectory(entry.name)) return;
         const dirReader = entry.createReader();
         const dirPath = pathSoFar ? pathSoFar + "/" + entry.name : entry.name;
         let entries = [];
@@ -292,17 +328,47 @@
     }
 
     async function processAndSendFiles(filesWithPaths) {
-      statusText.textContent = `Preparing ${filesWithPaths.length} file${filesWithPaths.length > 1 ? "s" : ""}...`;
+      const payloadFiles = filesWithPaths.filter(isUploadCandidate);
+      const skippedCount = filesWithPaths.length - payloadFiles.length;
+      if (payloadFiles.length === 0) {
+        statusText.textContent = "";
+        errorText.textContent = "No supported source files found. Check the selected folder and supported file types.";
+        btnClear.style.display = "none";
+        sendToStreamlit(null);
+        setFrameHeight();
+        return;
+      }
+
+      statusText.textContent = `Preparing ${payloadFiles.length} indexable file${payloadFiles.length > 1 ? "s" : ""}...`;
       setFrameHeight();
 
-      const payload = [];
-      for (const item of filesWithPaths) {
-        const b64 = await readFileAsBase64(item.file);
-        payload.push({
-          name: item.path,
-          content: b64,
-          size: item.file.size
-        });
+      const payload = new Array(payloadFiles.length);
+      let nextIndex = 0;
+      let completedCount = 0;
+      const workerCount = Math.min(8, payloadFiles.length);
+
+      try {
+        await Promise.all(Array.from({ length: workerCount }, async () => {
+          while (nextIndex < payloadFiles.length) {
+            const index = nextIndex++;
+            const item = payloadFiles[index];
+            const b64 = await readFileAsBase64(item.file);
+            payload[index] = {
+              name: item.path,
+              content: b64,
+              size: item.file.size
+            };
+            completedCount++;
+            statusText.textContent = `Preparing ${completedCount} of ${payloadFiles.length} indexable files...`;
+          }
+        }));
+      } catch (err) {
+        statusText.textContent = "";
+        errorText.textContent = "Error reading files: " + err.message;
+        btnClear.style.display = "none";
+        sendToStreamlit(null);
+        setFrameHeight();
+        return;
       }
 
       if (payload.length === 1 && payload[0].name.toLowerCase().endsWith(".zip")) {
@@ -310,7 +376,7 @@
       } else if (payload.length === 1) {
         statusText.textContent = `✓ Loaded: ${payload[0].name}`;
       } else {
-        statusText.textContent = `✓ Loaded ${payload.length} files`;
+        statusText.textContent = `✓ Loaded ${payload.length} indexable files${skippedCount ? ` (${skippedCount} skipped)` : ""}`;
       }
 
       btnClear.style.display = "inline-block";

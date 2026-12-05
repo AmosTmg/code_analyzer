@@ -80,7 +80,7 @@ class TFIDFRetriever:
             self._matrix = None
             return
 
-        corpus = [chunk.content for chunk in self._chunks]
+        corpus = [chunk.embedding_text() for chunk in self._chunks]
 
         vectorizer = TfidfVectorizer(
             preprocessor=_preprocess_code,

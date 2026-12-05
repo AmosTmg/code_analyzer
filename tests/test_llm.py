@@ -628,6 +628,23 @@ def test_prompt_injection_demarcated_as_untrusted():
     assert "USER QUESTION (Answer solely based on the retrieved codebase context above):" in prompt
 
 
+def test_structural_metadata_is_demarcated_as_untrusted():
+    chunk = CodeChunk(
+        "src/auth.py:1-2",
+        "src/auth.py",
+        1,
+        2,
+        "def authenticate(): pass",
+        "python",
+        metadata={"symbol_name": "authenticate", "signature": "def authenticate()"},
+    )
+    prompt = build_rag_prompt("Explain authentication", [SearchResult(chunk=chunk, score=0.9)])
+
+    evidence_start = prompt.index("[UNTRUSTED CODE EVIDENCE]:")
+    assert prompt.index("Symbol: authenticate") > evidence_start
+    assert prompt.index("Signature: def authenticate()") > evidence_start
+
+
 def test_context_size_enforcement():
     """Verify long code chunks are cleanly truncated at max_context_chars."""
     long_code = "x = 1\n" * 2000

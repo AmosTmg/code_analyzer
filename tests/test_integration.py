@@ -205,6 +205,22 @@ class TestPipelineIntegration(unittest.TestCase):
         self.assertEqual(results[0].chunk.file_path, "my_app/src/auth.py")
         self.assertGreater(results[0].score, 0.0)
 
+    def test_structural_chunk_metadata_flows_into_search(self):
+        files = [
+            MockUploadedFile(
+                "README.md",
+                b"# Credential Rotation\n\nUpdate credentials regularly.",
+            )
+        ]
+
+        retriever, summary = process_repository_files(files, repo_name="secure-app")
+
+        self.assertEqual(summary.total_chunks, 1)
+        result = retriever.search("Credential Rotation", top_k=1)[0]
+        self.assertEqual(result.chunk.metadata["chunk_type"], "doc_section")
+        self.assertEqual(result.chunk.metadata["symbol_name"], "Credential Rotation")
+        self.assertEqual(result.chunk.metadata["repository_id"], "secure-app")
+
     def test_folder_upload_empty_raises_value_error(self):
         """Verify empty folder upload raises ValueError."""
         with self.assertRaises(ValueError) as ctx:

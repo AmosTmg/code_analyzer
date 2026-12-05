@@ -18,7 +18,8 @@ from typing import Any, BinaryIO, Optional, Tuple, Union
 import streamlit as st
 import streamlit.components.v1 as components
 
-from src.chunker import chunk_repository
+from src.chunker import validate_chunk_params
+from src.chunking import ChunkConfig, chunk_repository
 from src.extractor import ExtractionError, SecurityError, safe_extract_zip
 from src.filter import filter_repository
 from src.llm import (
@@ -286,7 +287,16 @@ def process_repository_dir(
             "No supported source code files were found in the uploaded repository."
         )
 
-    chunks = chunk_repository(source_files, chunk_size=chunk_size, overlap=overlap)
+    validate_chunk_params(chunk_size, overlap)
+    chunking_config = ChunkConfig(
+        fallback_chunk_lines=chunk_size,
+        fallback_overlap_lines=overlap,
+    )
+    chunks = chunk_repository(
+        source_files,
+        config=chunking_config,
+        repository_id=repo_name,
+    )
     if not chunks:
         raise ValueError(
             "Supported source files were found, but no non-empty code chunks could be created."

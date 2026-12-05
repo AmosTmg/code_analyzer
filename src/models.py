@@ -1,7 +1,7 @@
 """Core data models representing code chunks, search results, and repository metadata."""
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, List
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,47 @@ class CodeChunk:
     end_line: int
     content: str
     language: str
+    metadata: Dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
+
+    @property
+    def token_estimate(self) -> int:
+        return int(self.metadata.get("token_estimate", len(self.content) // 4))
+
+    def embedding_text(self) -> str:
+        """Return source text with structural context for lexical/vector indexing."""
+        header = [f"File: {self.file_path}", f"Language: {self.language}"]
+        for key, label in (("chunk_type", "Type"), ("symbol_name", "Symbol")):
+            value = self.metadata.get(key)
+            if value:
+                header.append(f"{label}: {value}")
+        parent = self.metadata.get("class_name") or self.metadata.get("parent_symbol")
+        if parent:
+            header.append(f"Parent: {parent}")
+        if self.metadata.get("is_partial"):
+            header.append(
+                f"Part: {self.metadata.get('part_number')}/"
+                f"{self.metadata.get('total_parts')}"
+            )
+        return "\n".join(header) + "\n\n" + self.content
+
+    def chroma_metadata(self) -> Dict[str, Any]:
+        """Return flat metadata containing only Chroma-supported scalar values."""
+        return {
+            key: value if isinstance(value, (str, int, float, bool)) else str(value)
+            for key, value in self.metadata.items()
+            if value is not None
+        }
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "chunk_id": self.chunk_id,
+            "file_path": self.file_path,
+            "language": self.language,
+            "content": self.content,
+            "start_line": self.start_line,
+            "end_line": self.end_line,
+            "metadata": dict(self.metadata),
+        }
 
     def to_context_string(self) -> str:
         """Formats the chunk into a standardized context block.

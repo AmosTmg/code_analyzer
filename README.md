@@ -1,7 +1,12 @@
 # code_analyzer
-Code analyzer 
-to run the application run:
-.venv/bin/python3 -m streamlit run app.py
+# Code Analyzer
+
+Upload a repository and ask questions about its code. The app scans supported source
+files, chunks code by language structures (such as functions, classes, and Markdown
+sections), indexes the chunks with TF-IDF, and retrieves relevant context for answers.
+
+If a Tree-sitter grammar is unavailable, the chunker falls back to overlapping
+line-based chunks.
 
 ## Installation and Setup
 
@@ -59,5 +64,9 @@ streamlit run app.py
 ```
 
 The application will open in your browser.
+
+The upload pipeline uses `src/chunking` for structural chunking. Its configured
+fallback chunk size and overlap are controlled by the existing `chunk_size` and
+`overlap` parameters; structural chunk sizes use `ChunkConfig` token limits.
 
 **Note:** Never share or upload your actual `.env` file or API keys to GitHub.

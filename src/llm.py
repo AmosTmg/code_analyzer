@@ -140,7 +140,18 @@ def build_rag_prompt(
             f"(Lines {chunk.start_line}-{chunk.end_line}) "
             f"[Language: {chunk.language}]\n"
         )
+        structural_context = [
+            f"{label}: {chunk.metadata[key]}"
+            for key, label in (
+                ("chunk_type", "Chunk type"),
+                ("symbol_name", "Symbol"),
+                ("class_name", "Parent"),
+                ("signature", "Signature"),
+            )
+            if chunk.metadata.get(key)
+        ]
         content_intro = "[UNTRUSTED CODE EVIDENCE]:\n"
+        evidence = "\n".join([*structural_context, chunk.content])
         footer = f"\n=== END CHUNK {i} ===\n"
 
         overhead = len(header) + len(meta) + len(content_intro) + len(footer)
@@ -150,14 +161,14 @@ def build_rag_prompt(
             context_blocks.append(f"=== RETRIEVED CHUNK {i} [OMITTED DUE TO CONTEXT LIMIT] ===")
             break
 
-        if len(chunk.content) > remaining:
-            truncated = chunk.content[:remaining] + "\n... [TRUNCATED DUE TO CONTEXT LIMIT]"
+        if len(evidence) > remaining:
+            truncated = evidence[:remaining] + "\n... [TRUNCATED DUE TO CONTEXT LIMIT]"
             block = f"{header}{meta}{content_intro}{truncated}{footer}"
             context_blocks.append(block)
             total_chars += len(block)
             break
         else:
-            block = f"{header}{meta}{content_intro}{chunk.content}{footer}"
+            block = f"{header}{meta}{content_intro}{evidence}{footer}"
             context_blocks.append(block)
             total_chars += len(block)
 
